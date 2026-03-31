@@ -147,7 +147,3 @@
 
 })();
 ```
-
-Once you've committed that, visit this URL to confirm it looks like raw JavaScript and nothing else:
-```
-https://cdn.jsdelivr.net/gh/joncarmen164-maker/bankerology-scripts@main/exitpop.js
