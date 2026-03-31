@@ -1,74 +1,153 @@
-<style>
-  #bk-exit-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.52);
-    z-index: 999999;
-    align-items: center;
-    justify-content: center;
-  }
-  #bk-exit-backdrop.bk-open { display: flex; }
-  #bk-exit-modal {
-    background: #fff;
-    border-radius: 12px;
-    width: 94%;
-    max-width: 540px;
-    max-height: 88vh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.28);
-  }
-  #bk-exit-header {
-    padding: 16px 20px 14px;
-    border-bottom: 1px solid #e5e7eb;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-shrink: 0;
-    background: #fff;
-  }
-  .bk-title {
-    font-family: sans-serif;
-    font-size: 16px;
-    font-weight: 600;
-    color: #111;
-    margin: 0 0 3px;
-  }
-  .bk-sub {
-    font-family: sans-serif;
-    font-size: 13px;
-    color: #666;
-    margin: 0;
-  }
-  #bk-exit-close {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    border-radius: 50%;
-    border: none;
-    background: #f3f4f6;
-    color: #555;
-    cursor: pointer;
-    font-size: 18px;
-    line-height: 30px;
-    text-align: center;
-    padding: 0;
-    margin-left: 12px;
-  }
-  #bk-exit-close:hover { background: #e5e7eb; }
-  #bk-exit-body {
-    padding: 20px;
-    overflow-y: auto;
-    flex: 1;
-    -webkit-overflow-scrolling: touch;
-  }
-  #qsExitWidgetContainer { min-height: 250px; width: 100%; }
-  @media (max-width: 480px) {
-    #bk-exit-modal { max-height: 92vh; border-radius: 10px; }
-    #bk-exit-body { padding: 14px; }
-  }
-</style>
+(function() {
 
-<script src="https://cdn.jsdelivr.net/gh/YOURGITHUBUSERNAME/bankerology-scripts@main/exitpop.js"></script>
+  var COOLDOWN_HOURS   = 24;
+  var MOBILE_SCROLL_PX = 80;
+  var MOBILE_SCROLL_MS = 300;
+  var shown      = false;
+  var engaged    = false;
+  var widgetInit = false;
+
+  function hasSeenRecently() {
+    try {
+      var ts = localStorage.getItem('bk_exit_seen');
+      if (!ts) return false;
+      return (Date.now() - parseInt(ts, 10)) / 3600000 < COOLDOWN_HOURS;
+    } catch(e) { return false; }
+  }
+
+  function markSeen() {
+    try { localStorage.setItem('bk_exit_seen', Date.now()); } catch(e) {}
+  }
+
+  function closeExitPop() {
+    var backdrop = document.getElementById('bk-exit-backdrop');
+    if (backdrop) backdrop.classList.remove('bk-open');
+    document.body.style.overflow = '';
+  }
+
+  function buildModal() {
+    if (document.getElementById('bk-exit-backdrop')) return;
+
+    var backdrop = document.createElement('div');
+    backdrop.id = 'bk-exit-backdrop';
+    backdrop.innerHTML =
+      '<div id="bk-exit-modal">' +
+        '<div id="bk-exit-header">' +
+          '<div>' +
+            '<p class="bk-title">Before you go</p>' +
+            '<p class="bk-sub">These companies offer great CD Rates!</p>' +
+          '</div>' +
+          '<button id="bk-exit-close" aria-label="Close">&#x2715;</button>' +
+        '</div>' +
+        '<div id="bk-exit-body">' +
+          '<div id="qsExitWidgetContainer"></div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(backdrop);
+
+    document.getElementById('bk-exit-close').addEventListener('click', closeExitPop);
+    backdrop.addEventListener('click', function(e) {
+      if (e.target === backdrop) closeExitPop();
+    });
+  }
+
+  function showExitPop() {
+    if (shown || engaged || hasSeenRecently()) return;
+    shown = true;
+    markSeen();
+    var backdrop = document.getElementById('bk-exit-backdrop');
+    if (!backdrop) return;
+    backdrop.classList.add('bk-open');
+    document.body.style.overflow = 'hidden';
+    if (!widgetInit) initWidget();
+  }
+
+  function initWidget() {
+    widgetInit = true;
+    var trnid = new URLSearchParams(location.search).get('param2') || '';
+    var cfg = {
+      "src": "692777",
+      "var1": "",
+      "trn_id": trnid,
+      "rp": "3",
+      "inventorytype": "valueprops3_cd-incontent",
+      "var2": "", "var3": "",
+      "zipcode": "",
+      "all_products": "1"
+    };
+    if (typeof sh !== 'undefined') {
+      sh.initialize(cfg, "qsExitWidgetContainer");
+    } else {
+      var s = document.createElement('script');
+      s.src = 'https://offers.quinstreet.com/js/sh.js';
+      s.onload = function() {
+        if (typeof sh !== 'undefined') sh.initialize(cfg, "qsExitWidgetContainer");
+      };
+      document.head.appendChild(s);
+    }
+  }
+
+  document.addEventListener('click', function(e) {
+    var el = e.target.closest('a');
+    if (!el) return;
+    var isArticleNav = (
+      el.hostname === location.hostname &&
+      /\/article\//i.test(el.pathname)
+    );
+    if (!isArticleNav) engaged = true;
+  }, true);
+
+  document.addEventListener('click', function(e) {
+    var container = document.getElementById('qsWidgetContainer');
+    if (container && container.contains(e.target)) engaged = true;
+  }, true);
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeExitPop();
+  });
+
+  var isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+
+  if (!isMobile) {
+    document.addEventListener('mouseleave', function(e) {
+      if (e.clientY <= 5) showExitPop();
+    });
+  }
+
+  if (isMobile) {
+    var lastScrollY = window.scrollY;
+    var lastScrollTime = Date.now();
+    window.addEventListener('scroll', function() {
+      var now = Date.now();
+      var currentY = window.scrollY;
+      var delta = lastScrollY - currentY;
+      var elapsed = now - lastScrollTime;
+      if (delta > MOBILE_SCROLL_PX && elapsed < MOBILE_SCROLL_MS) showExitPop();
+      lastScrollY = currentY;
+      lastScrollTime = now;
+    }, { passive: true });
+
+    history.pushState({ bkExitPop: true }, '');
+    window.addEventListener('popstate', function() {
+      if (!shown && !engaged && !hasSeenRecently()) {
+        showExitPop();
+        history.pushState({ bkExitPop: true }, '');
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      setTimeout(buildModal, 500);
+    });
+  } else {
+    setTimeout(buildModal, 500);
+  }
+
+})();
+```
+
+Once you've committed that, visit this URL to confirm it looks like raw JavaScript and nothing else:
+```
+https://cdn.jsdelivr.net/gh/joncarmen164-maker/bankerology-scripts@main/exitpop.js
